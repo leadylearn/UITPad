@@ -15,6 +15,8 @@ add_executable(EditeurCpp
     src/MainWindow.cpp
     src/CodeEditor.h
     src/CodeEditor.cpp
+    src/CppHighlighter.h
+    src/CppHighlighter.cpp
 )
 
 target_link_libraries(EditeurCpp PRIVATE Qt6::Widgets)
