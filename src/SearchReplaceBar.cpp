@@ -1,81 +1,109 @@
 #include "SearchReplaceBar.h"
 
-#include <QCheckBox>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeySequence>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QShortcut>
+#include <QStyle>
 #include <QToolButton>
-#include <QVBoxLayout>
+
+namespace {
+
+QToolButton *makeIconButton(const QString &text, const QString &tip, QWidget *parent)
+{
+    auto *button = new QToolButton(parent);
+    button->setText(text);
+    button->setToolTip(tip);
+    button->setObjectName(QStringLiteral("barIconButton"));
+    button->setFixedSize(30, 30);
+    button->setCursor(Qt::PointingHandCursor);
+    return button;
+}
+
+}
 
 SearchReplaceBar::SearchReplaceBar(QWidget *parent)
     : QWidget(parent),
       m_searchEdit(new QLineEdit(this)),
       m_replaceEdit(new QLineEdit(this)),
-      m_caseSensitive(new QCheckBox(QStringLiteral("Aa"), this))
+      m_caseButton(makeIconButton(QStringLiteral("Aa"), QStringLiteral("Respecter la casse"), this)),
+      m_matchLabel(new QLabel(this))
 {
     setObjectName(QStringLiteral("searchReplaceBar"));
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(10, 8, 10, 8);
-    layout->setSpacing(6);
+    setAttribute(Qt::WA_StyledBackground, true);
 
-    auto *searchRow = new QHBoxLayout;
-    searchRow->setSpacing(6);
     m_searchEdit->setPlaceholderText(QStringLiteral("Rechercher"));
     m_searchEdit->setClearButtonEnabled(true);
-    m_caseSensitive->setToolTip(QStringLiteral("Respecter la casse"));
-    m_caseSensitive->setChecked(false);
-
-    auto *previousButton = new QToolButton(this);
-    previousButton->setText(QStringLiteral("↑"));
-    previousButton->setToolTip(QStringLiteral("Occurrence précédente"));
-    auto *nextButton = new QToolButton(this);
-    nextButton->setText(QStringLiteral("↓"));
-    nextButton->setToolTip(QStringLiteral("Occurrence suivante"));
-    auto *closeButton = new QToolButton(this);
-    closeButton->setText(QStringLiteral("×"));
-    closeButton->setToolTip(QStringLiteral("Fermer"));
-
-    searchRow->addWidget(m_searchEdit, 1);
-    searchRow->addWidget(m_caseSensitive);
-    searchRow->addWidget(previousButton);
-    searchRow->addWidget(nextButton);
-    searchRow->addWidget(closeButton);
-
-    auto *replaceRow = new QHBoxLayout;
-    replaceRow->setSpacing(6);
     m_replaceEdit->setPlaceholderText(QStringLiteral("Remplacer par"));
     m_replaceEdit->setClearButtonEnabled(true);
+    m_caseButton->setCheckable(true);
+    m_matchLabel->setObjectName(QStringLiteral("matchLabel"));
+    m_matchLabel->setMinimumWidth(90);
+    m_matchLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+
+    QToolButton *previousButton = makeIconButton(QStringLiteral("↑"), QStringLiteral("Occurrence précédente (Maj+Entrée)"), this);
+    QToolButton *nextButton = makeIconButton(QStringLiteral("↓"), QStringLiteral("Occurrence suivante (Entrée)"), this);
+    QToolButton *closeButton = makeIconButton(QStringLiteral("✕"), QStringLiteral("Fermer (Échap)"), this);
 
     auto *replaceButton = new QPushButton(QStringLiteral("Remplacer"), this);
     auto *replaceAllButton = new QPushButton(QStringLiteral("Tout remplacer"), this);
-    replaceRow->addWidget(m_replaceEdit, 1);
-    replaceRow->addWidget(replaceButton);
-    replaceRow->addWidget(replaceAllButton);
+    replaceButton->setCursor(Qt::PointingHandCursor);
+    replaceAllButton->setCursor(Qt::PointingHandCursor);
 
-    layout->addLayout(searchRow);
-    layout->addLayout(replaceRow);
+    auto *layout = new QGridLayout(this);
+    layout->setContentsMargins(12, 10, 10, 10);
+    layout->setHorizontalSpacing(6);
+    layout->setVerticalSpacing(8);
+    layout->addWidget(m_searchEdit, 0, 0);
+    layout->addWidget(m_caseButton, 0, 1);
+    layout->addWidget(m_matchLabel, 0, 2);
+    layout->addWidget(previousButton, 0, 3);
+    layout->addWidget(nextButton, 0, 4);
+    layout->addWidget(closeButton, 0, 5);
+    layout->addWidget(m_replaceEdit, 1, 0);
+
+    auto *replaceButtons = new QHBoxLayout;
+    replaceButtons->setSpacing(6);
+    replaceButtons->addWidget(replaceButton);
+    replaceButtons->addWidget(replaceAllButton);
+    layout->addLayout(replaceButtons, 1, 1, 1, 5);
+    layout->setColumnStretch(0, 1);
+    setFixedWidth(560);
+
+    auto emitSearchChanged = [this]() {
+        emit searchChanged(searchText(), caseSensitive());
+    };
+    connect(m_searchEdit, &QLineEdit::textChanged, this, emitSearchChanged);
+    connect(m_caseButton, &QToolButton::toggled, this, emitSearchChanged);
 
     connect(previousButton, &QToolButton::clicked, this, [this]() {
-        emit findPreviousRequested(searchText(), m_caseSensitive->isChecked());
+        emit findPreviousRequested(searchText(), caseSensitive());
     });
     connect(nextButton, &QToolButton::clicked, this, [this]() {
-        emit findNextRequested(searchText(), m_caseSensitive->isChecked());
-    });
-    connect(replaceButton, &QPushButton::clicked, this, [this]() {
-        emit replaceRequested(searchText(), replacementText(), m_caseSensitive->isChecked());
-    });
-    connect(replaceAllButton, &QPushButton::clicked, this, [this]() {
-        emit replaceAllRequested(searchText(), replacementText(), m_caseSensitive->isChecked());
+        emit findNextRequested(searchText(), caseSensitive());
     });
     connect(m_searchEdit, &QLineEdit::returnPressed, this, [this]() {
-        emit findNextRequested(searchText(), m_caseSensitive->isChecked());
+        emit findNextRequested(searchText(), caseSensitive());
+    });
+    connect(replaceButton, &QPushButton::clicked, this, [this]() {
+        emit replaceRequested(searchText(), replacementText(), caseSensitive());
     });
     connect(m_replaceEdit, &QLineEdit::returnPressed, this, [this]() {
-        emit replaceRequested(searchText(), replacementText(), m_caseSensitive->isChecked());
+        emit replaceRequested(searchText(), replacementText(), caseSensitive());
+    });
+    connect(replaceAllButton, &QPushButton::clicked, this, [this]() {
+        emit replaceAllRequested(searchText(), replacementText(), caseSensitive());
     });
     connect(closeButton, &QToolButton::clicked, this, &SearchReplaceBar::closeRequested);
+
+    auto *previousShortcut = new QShortcut(QKeySequence(Qt::SHIFT | Qt::Key_Return), m_searchEdit);
+    previousShortcut->setContext(Qt::WidgetShortcut);
+    connect(previousShortcut, &QShortcut::activated, this, [this]() {
+        emit findPreviousRequested(searchText(), caseSensitive());
+    });
 
     auto *escapeShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     escapeShortcut->setContext(Qt::WidgetWithChildrenShortcut);
@@ -92,6 +120,16 @@ QString SearchReplaceBar::replacementText() const
     return m_replaceEdit->text();
 }
 
+bool SearchReplaceBar::caseSensitive() const
+{
+    return m_caseButton->isChecked();
+}
+
+void SearchReplaceBar::setSearchText(const QString &text)
+{
+    m_searchEdit->setText(text);
+}
+
 void SearchReplaceBar::focusSearch()
 {
     m_searchEdit->setFocus();
@@ -102,4 +140,12 @@ void SearchReplaceBar::focusReplacement()
 {
     m_replaceEdit->setFocus();
     m_replaceEdit->selectAll();
+}
+
+void SearchReplaceBar::setMatchInfo(const QString &text, bool error)
+{
+    m_matchLabel->setText(text);
+    m_matchLabel->setProperty("error", error);
+    m_matchLabel->style()->unpolish(m_matchLabel);
+    m_matchLabel->style()->polish(m_matchLabel);
 }

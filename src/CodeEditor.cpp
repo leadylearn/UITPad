@@ -1,7 +1,7 @@
 #include "CodeEditor.h"
 #include "CppHighlighter.h"
 
-#include <QColor>
+#include <QFileInfo>
 #include <QFont>
 #include <QFontDatabase>
 #include <QKeyEvent>
@@ -9,8 +9,8 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QResizeEvent>
+#include <QStringList>
 #include <QTextBlock>
-#include <QTextCursor>
 #include <QTextDocument>
 #include <QWidget>
 #include <utility>
@@ -44,15 +44,34 @@ namespace {
 QTextDocument::FindFlags findFlags(bool caseSensitive)
 {
     QTextDocument::FindFlags flags;
-    if (caseSensitive) {
+    if (caseSensitive)
         flags |= QTextDocument::FindCaseSensitively;
-    }
     return flags;
 }
 
 Qt::CaseSensitivity sensitivity(bool caseSensitive)
 {
     return caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive;
+}
+
+QFont editorFont()
+{
+    QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    const QStringList preferred = {
+        QStringLiteral("SF Mono"), QStringLiteral("Menlo"), QStringLiteral("JetBrains Mono"),
+        QStringLiteral("Cascadia Code"), QStringLiteral("Consolas"),
+        QStringLiteral("DejaVu Sans Mono")
+    };
+    const QStringList installed = QFontDatabase::families();
+    for (const QString &family : preferred) {
+        if (installed.contains(family)) {
+            font.setFamily(family);
+            break;
+        }
+    }
+    font.setStyleHint(QFont::Monospace);
+    font.setPointSize(13);
+    return font;
 }
 
 }
@@ -62,25 +81,58 @@ CodeEditor::CodeEditor(QWidget *parent)
       m_highlighter(new CppHighlighter(document())),
       m_lineNumberArea(new LineNumberArea(this))
 {
-    // Une police a chasse fixe aligne les caracteres et facilite la lecture du code.
-    QFont editorFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    editorFont.setPointSize(12);
-    setFont(editorFont);
-
-    // Le texte indicatif disparait lorsque l'utilisateur commence a saisir du texte.
-    setPlaceholderText(QStringLiteral("Écrivez votre code ici…"));
-
-    // Garde les longues lignes sur une seule ligne, comme dans un editeur de code.
+    setFont(editorFont());
+    m_lineNumberArea->setFont(font());
+    setFrameShape(QFrame::NoFrame);
     setLineWrapMode(QPlainTextEdit::NoWrap);
     setTabStopDistance(fontMetrics().horizontalAdvance(QLatin1Char(' ')) * 4);
+    setCursorWidth(2);
+    document()->setDocumentMargin(10);
 
     connect(this, &QPlainTextEdit::blockCountChanged,
             this, &CodeEditor::updateLineNumberAreaWidth);
     connect(this, &QPlainTextEdit::updateRequest,
             this, &CodeEditor::updateLineNumberArea);
-    connect(this, &QPlainTextEdit::cursorPositionChanged,
-            m_lineNumberArea, qOverload<>(&QWidget::update));
-    updateLineNumberAreaWidth(0);
+    connect(this, &QPlainTextEdit::cursorPositionChanged, this, [this]() {
+        refreshExtraSelections();
+        m_lineNumberArea->update();
+    });
+
+    EditorTheme defaults;
+    defaults.dark = true;
+    defaults.background = QColor("#16191F");
+    defaults.text = QColor("#E6E9EF");
+    defaults.currentLine = QColor("#1E222A");
+    defaults.selection = QColor("#2D4F7C");
+    defaults.gutterBackground = QColor("#16191F");
+    defaults.gutterText = QColor("#4B5263");
+    defaults.gutterCurrentText = QColor("#C8CDD8");
+    defaults.caret = QColor("#F5A524");
+    setTheme(defaults);
+
+    updateLineNumberAreaWidth();
+    document()->setModified(false);
+}
+
+QString CodeEditor::filePath() const
+{
+    return m_filePath;
+}
+
+void CodeEditor::setFilePath(const QString &path)
+{
+    m_filePath = path;
+}
+
+QString CodeEditor::displayName() const
+{
+    return m_filePath.isEmpty() ? QStringLiteral("Sans titre")
+                                : QFileInfo(m_filePath).fileName();
+}
+
+bool CodeEditor::isUntitledAndEmpty() const
+{
+    return m_filePath.isEmpty() && !document()->isModified() && document()->isEmpty();
 }
 
 bool CodeEditor::findNext(const QString &text, bool caseSensitive)
@@ -88,7 +140,6 @@ bool CodeEditor::findNext(const QString &text, bool caseSensitive)
     if (text.isEmpty())
         return false;
 
-    clearAdditionalSelections();
     const QTextDocument::FindFlags flags = findFlags(caseSensitive);
     QTextCursor found = document()->find(text, textCursor(), flags);
     if (found.isNull())
@@ -96,6 +147,7 @@ bool CodeEditor::findNext(const QString &text, bool caseSensitive)
     if (found.isNull())
         return false;
 
+    clearAdditionalSelections();
     setTextCursor(found);
     return true;
 }
@@ -105,9 +157,7 @@ bool CodeEditor::findPrevious(const QString &text, bool caseSensitive)
     if (text.isEmpty())
         return false;
 
-    clearAdditionalSelections();
-    const QTextDocument::FindFlags flags =
-        findFlags(caseSensitive) | QTextDocument::FindBackward;
+    const QTextDocument::FindFlags flags = findFlags(caseSensitive) | QTextDocument::FindBackward;
     QTextCursor found = document()->find(text, textCursor(), flags);
     if (found.isNull()) {
         QTextCursor end(document());
@@ -117,49 +167,102 @@ bool CodeEditor::findPrevious(const QString &text, bool caseSensitive)
     if (found.isNull())
         return false;
 
+    clearAdditionalSelections();
     setTextCursor(found);
     return true;
 }
 
-bool CodeEditor::replaceCurrent(const QString &search, const QString &replacement,
-                                bool caseSensitive)
+bool CodeEditor::replaceCurrent(const QString &search, const QString &replacement, bool caseSensitive)
 {
     if (search.isEmpty())
         return false;
 
-    clearAdditionalSelections();
     QTextCursor cursor = textCursor();
-    if (!cursor.hasSelection()
-        || cursor.selectedText().compare(search, sensitivity(caseSensitive)) != 0) {
-        if (!findNext(search, caseSensitive))
-            return false;
-        cursor = textCursor();
+    const bool selectionMatches = cursor.hasSelection()
+        && QString::compare(cursor.selectedText(), search, sensitivity(caseSensitive)) == 0;
+
+    if (selectionMatches) {
+        clearAdditionalSelections();
+        cursor.insertText(replacement);
+        setTextCursor(cursor);
+        findNext(search, caseSensitive);
+        return true;
     }
 
-    cursor.insertText(replacement);
-    setTextCursor(cursor);
-    findNext(search, caseSensitive);
-    return true;
+    return findNext(search, caseSensitive);
 }
 
-void CodeEditor::setDarkTheme(bool dark)
+int CodeEditor::replaceAll(const QString &search, const QString &replacement, bool caseSensitive)
 {
-    m_highlighter->setDarkTheme(dark);
+    if (search.isEmpty())
+        return 0;
+
+    clearAdditionalSelections();
+
+    const QTextDocument::FindFlags flags = findFlags(caseSensitive);
+    QTextCursor editBlock(document());
+    editBlock.beginEditBlock();
+
+    int count = 0;
+    QTextCursor found = document()->find(search, QTextCursor(document()), flags);
+    while (!found.isNull()) {
+        found.insertText(replacement);
+        ++count;
+        found = document()->find(search, found, flags);
+    }
+
+    editBlock.endEditBlock();
+    return count;
+}
+
+int CodeEditor::countMatches(const QString &text, bool caseSensitive) const
+{
+    if (text.isEmpty())
+        return 0;
+
+    const QTextDocument::FindFlags flags = findFlags(caseSensitive);
+    int count = 0;
+    QTextCursor found = document()->find(text, QTextCursor(document()), flags);
+    while (!found.isNull()) {
+        ++count;
+        found = document()->find(text, found, flags);
+    }
+    return count;
+}
+
+void CodeEditor::setTheme(const EditorTheme &theme)
+{
+    m_theme = theme;
+
+    QPalette pal = palette();
+    pal.setColor(QPalette::Base, theme.background);
+    pal.setColor(QPalette::Window, theme.background);
+    pal.setColor(QPalette::Text, theme.text);
+    pal.setColor(QPalette::Highlight, theme.selection);
+    pal.setColor(QPalette::HighlightedText, theme.text);
+    pal.setColor(QPalette::PlaceholderText, theme.gutterText);
+    setPalette(pal);
+    viewport()->setPalette(pal);
+
+    const bool wasModified = document()->isModified();
+    m_highlighter->setDarkTheme(theme.dark);
+    document()->setModified(wasModified);
+    refreshExtraSelections();
     m_lineNumberArea->update();
 }
 
 int CodeEditor::lineNumberAreaWidth() const
 {
-    int digits = 1;
+    int digits = 2;
     int maximum = qMax(1, blockCount());
-    while (maximum >= 10) {
+    while (maximum >= 100) {
         maximum /= 10;
         ++digits;
     }
-    return 14 + fontMetrics().horizontalAdvance(QLatin1Char('9')) * digits;
+    return 28 + fontMetrics().horizontalAdvance(QLatin1Char('9')) * digits;
 }
 
-void CodeEditor::updateLineNumberAreaWidth(int)
+void CodeEditor::updateLineNumberAreaWidth()
 {
     setViewportMargins(lineNumberAreaWidth(), 0, 0, 0);
 }
@@ -172,7 +275,7 @@ void CodeEditor::updateLineNumberArea(const QRect &rect, int dy)
         m_lineNumberArea->update(0, rect.y(), m_lineNumberArea->width(), rect.height());
 
     if (rect.contains(viewport()->rect()))
-        updateLineNumberAreaWidth(0);
+        updateLineNumberAreaWidth();
 }
 
 void CodeEditor::resizeEvent(QResizeEvent *event)
@@ -186,52 +289,31 @@ void CodeEditor::resizeEvent(QResizeEvent *event)
 void CodeEditor::lineNumberAreaPaintEvent(QPaintEvent *event)
 {
     QPainter painter(m_lineNumberArea);
-    painter.fillRect(event->rect(), palette().color(QPalette::Base).darker(112));
+    painter.fillRect(event->rect(), m_theme.gutterBackground);
+    painter.setFont(font());
 
+    const int currentBlock = textCursor().blockNumber();
     QTextBlock block = firstVisibleBlock();
     int blockNumber = block.blockNumber();
     int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
     int bottom = top + qRound(blockBoundingRect(block).height());
+    const int lineHeight = fontMetrics().height();
+    const int rightPadding = 14;
 
     while (block.isValid() && top <= event->rect().bottom()) {
         if (block.isVisible() && bottom >= event->rect().top()) {
-            painter.setPen(palette().color(QPalette::Text));
-            painter.drawText(0, top, m_lineNumberArea->width() - 6,
-                             fontMetrics().height(), Qt::AlignRight,
+            painter.setPen(blockNumber == currentBlock ? m_theme.gutterCurrentText
+                                                       : m_theme.gutterText);
+            painter.drawText(0, top, m_lineNumberArea->width() - rightPadding, lineHeight,
+                             Qt::AlignRight | Qt::AlignVCenter,
                              QString::number(blockNumber + 1));
         }
 
         block = block.next();
-        if (!block.isValid())
-            break;
         top = bottom;
         bottom = top + qRound(blockBoundingRect(block).height());
         ++blockNumber;
     }
-}
-
-int CodeEditor::replaceAll(const QString &search, const QString &replacement,
-                           bool caseSensitive)
-{
-    if (search.isEmpty())
-        return 0;
-
-    clearAdditionalSelections();
-    const QTextDocument::FindFlags flags = findFlags(caseSensitive);
-
-    QTextCursor editBlock(document());
-    editBlock.beginEditBlock();
-    int replacements = 0;
-    QTextCursor searchCursor(document());
-    QTextCursor match = document()->find(search, searchCursor, flags);
-    while (!match.isNull()) {
-        match.insertText(replacement);
-        searchCursor = match;
-        ++replacements;
-        match = document()->find(search, searchCursor, flags);
-    }
-    editBlock.endEditBlock();
-    return replacements;
 }
 
 void CodeEditor::clearAdditionalSelections()
@@ -240,7 +322,12 @@ void CodeEditor::clearAdditionalSelections()
         return;
 
     m_additionalSelections.clear();
-    refreshAdditionalSelections();
+    refreshExtraSelections();
+}
+
+int CodeEditor::cursorCount() const
+{
+    return m_additionalSelections.size() + 1;
 }
 
 bool CodeEditor::addNextOccurrence()
@@ -257,6 +344,7 @@ bool CodeEditor::addNextOccurrence()
 
     const QString word = current.selectedText();
     const QTextDocument::FindFlags flags = QTextDocument::FindCaseSensitively;
+
     QTextCursor found = document()->find(word, current, flags);
     if (found.isNull())
         found = document()->find(word, QTextCursor(document()), flags);
@@ -270,7 +358,7 @@ bool CodeEditor::addNextOccurrence()
 
     m_additionalSelections.append(current);
     setTextCursor(found);
-    refreshAdditionalSelections();
+    refreshExtraSelections();
     return true;
 }
 
@@ -300,12 +388,13 @@ void CodeEditor::applyToAllSelections(const QString &text, bool backspace, bool 
     main.endEditBlock();
     setTextCursor(main);
     removeDuplicateCursors();
-    refreshAdditionalSelections();
+    refreshExtraSelections();
 }
 
 void CodeEditor::keyPressEvent(QKeyEvent *event)
 {
     const Qt::KeyboardModifiers modifiers = event->modifiers();
+
     if (event->key() == Qt::Key_D && (modifiers & Qt::ControlModifier)) {
         addNextOccurrence();
         return;
@@ -365,25 +454,34 @@ void CodeEditor::mousePressEvent(QMouseEvent *event)
 void CodeEditor::paintEvent(QPaintEvent *event)
 {
     QPlainTextEdit::paintEvent(event);
+
     if (m_additionalSelections.isEmpty())
         return;
 
     QPainter painter(viewport());
-    const QColor caretColor = palette().color(QPalette::Text);
     for (const QTextCursor &cursor : std::as_const(m_additionalSelections)) {
         QTextCursor caret = cursor;
         caret.clearSelection();
         const QRect rect = cursorRect(caret);
-        painter.fillRect(QRect(rect.left(), rect.top(), 2, rect.height()), caretColor);
+        painter.fillRect(QRect(rect.left(), rect.top(), 2, rect.height()), m_theme.caret);
     }
 }
 
-void CodeEditor::refreshAdditionalSelections()
+void CodeEditor::refreshExtraSelections()
 {
     QList<QTextEdit::ExtraSelection> selections;
-    QColor highlight = palette().color(QPalette::Highlight);
-    highlight.setAlpha(110);
 
+    if (!textCursor().hasSelection() && m_additionalSelections.isEmpty()) {
+        QTextEdit::ExtraSelection line;
+        line.format.setBackground(m_theme.currentLine);
+        line.format.setProperty(QTextFormat::FullWidthSelection, true);
+        line.cursor = textCursor();
+        line.cursor.clearSelection();
+        selections.append(line);
+    }
+
+    QColor highlight = m_theme.selection;
+    highlight.setAlpha(170);
     for (const QTextCursor &cursor : std::as_const(m_additionalSelections)) {
         QTextEdit::ExtraSelection selection;
         selection.cursor = cursor;
@@ -403,7 +501,6 @@ void CodeEditor::removeDuplicateCursors()
     for (const QTextCursor &cursor : std::as_const(m_additionalSelections)) {
         if (cursor.position() == mainPosition)
             continue;
-
         bool seen = false;
         for (const QTextCursor &kept : std::as_const(unique)) {
             if (kept.position() == cursor.position()) {

@@ -1,16 +1,20 @@
 #include "MainWindow.h"
 
 #include <QApplication>
+#include <QStringList>
 
 int main(int argc, char *argv[])
 {
-    // Initialise Qt et transmet a l'application les arguments de lancement.
     QApplication application(argc, argv);
+    QApplication::setApplicationName(QStringLiteral("UIT-Pad"));
+    QApplication::setApplicationDisplayName(QStringLiteral("UIT-Pad"));
+    QApplication::setStyle(QStringLiteral("Fusion"));
 
-    // Cree puis affiche la fenetre principale de l'editeur.
     MainWindow window;
+    const QStringList arguments = QApplication::arguments().mid(1);
+    for (const QString &path : arguments)
+        window.openPath(path);
     window.show();
 
-    // Traite les evenements Qt jusqu'a la fermeture de la fenetre.
     return application.exec();
 }

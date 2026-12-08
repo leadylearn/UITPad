@@ -4,16 +4,14 @@
 #include <QMainWindow>
 #include <QString>
 
-class QCloseEvent;
 class QAction;
+class QCloseEvent;
 class QLabel;
-class CodeEditor;
-class QMenuBar;
-class QTabBar;
+class QTabWidget;
 class QToolButton;
+class CodeEditor;
 class SearchReplaceBar;
 
-// Assemble l'éditeur, ses menus et la barre de recherche.
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -21,37 +19,48 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
 
-    void newFile();
+    CodeEditor *currentEditor() const;
+    int documentCount() const;
+
+    CodeEditor *newFile();
     void openFile();
+    bool openPath(const QString &path);
     bool saveFile();
     bool saveFileAs();
+    bool closeTab(int index);
+    void setTheme(bool dark);
+    bool isDarkTheme() const;
+    void showSearchBar(bool focusReplacement);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    bool maybeSave();
-    void setTheme(bool dark);
+    void buildInterface();
     void createMenus();
-    void updateTitle();
+    CodeEditor *editorAt(int index) const;
+    CodeEditor *createEditor();
+    bool maybeSave(CodeEditor *editor);
+    bool writeFile(CodeEditor *editor, const QString &path);
+    bool saveEditor(CodeEditor *editor);
+    bool saveEditorAs(CodeEditor *editor);
+    void updateTabTitle(CodeEditor *editor);
+    void updateWindowState();
     void updateStatus();
-    void updateDocumentLabels();
-    void createEditorPanel();
-    void showSearchBar(bool focusReplacement);
-    void toggleTheme();
+    void updateMatchInfo();
+    void positionSearchBar();
+    void applyEditorTheme(CodeEditor *editor);
 
-    CodeEditor *m_editor;
+    QTabWidget *m_tabs;
     SearchReplaceBar *m_searchBar;
-    QLabel *m_statusLabel;
-    QLabel *m_savedLabel;
-    QLabel *m_pathLabel;
-    QLabel *m_documentNameLabel;
-    QTabBar *m_tabs;
-    QMenuBar *m_menuBar;
+    QLabel *m_positionLabel;
+    QLabel *m_cursorsLabel;
+    QLabel *m_saveStateLabel;
+    QLabel *m_languageLabel;
+    QToolButton *m_themeButton;
     QAction *m_themeAction;
-
-    QString m_currentPath;
     bool m_darkTheme;
 };
 
-#endif // MAINWINDOW_H
+#endif

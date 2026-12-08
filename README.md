@@ -4,7 +4,7 @@
 
 UIT-Pad est un éditeur de texte C++ construit avec Qt Widgets. Son interface comprend les commandes de fichiers, une barre de recherche/remplacement, un éditeur avec numéros de ligne, la coloration syntaxique C++, les sélections multiples et un thème clair/sombre.
 
-Raccourcis principaux : `Ctrl+N` nouveau, `Ctrl+O` ouvrir, `Ctrl+S` enregistrer, `Ctrl+Maj+S` enregistrer sous, `Ctrl+F` rechercher, `Ctrl+H` remplacer, `Ctrl+D` ajouter l'occurrence sélectionnée et `Échap` quitter la recherche ou annuler les curseurs multiples.
+Raccourcis principaux (sur Mac, `Ctrl` devient `Cmd`) : `Ctrl+N` nouvel onglet, `Ctrl+O` ouvrir, `Ctrl+S` enregistrer, `Ctrl+Maj+S` enregistrer sous, `Ctrl+W` fermer l'onglet, `Ctrl+F` rechercher, `Ctrl+H` remplacer (`Cmd+Option+F` sur Mac), `Ctrl+G` occurrence suivante, `Ctrl+D` ajouter l'occurrence suivante, `Ctrl+Maj+L` changer de thème et `Échap` fermer la recherche ou annuler les curseurs multiples.
 
 ## Organisation des fichiers
 
