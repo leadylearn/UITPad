@@ -1,8 +1,10 @@
-# Éditeur C++ — première étape
+# UIT-Pad — éditeur de texte C++ en Qt
 
 ## But de cette version
 
-Cette version constitue un premier prototype d'interface Qt. Elle ouvre une fenêtre avec une zone d'édition au centre et une barre de statut qui affiche la ligne et la colonne du curseur. Elle ne gère pas encore les fichiers, la recherche/remplacement, la coloration syntaxique, les thèmes ou les curseurs multiples : ces fonctionnalités seront ajoutées après validation de cette base.
+UIT-Pad est un éditeur de texte C++ construit avec Qt Widgets. Son interface comprend les commandes de fichiers, une barre de recherche/remplacement, un éditeur avec numéros de ligne, la coloration syntaxique C++, les sélections multiples et un thème clair/sombre.
+
+Raccourcis principaux : `Ctrl+N` nouveau, `Ctrl+O` ouvrir, `Ctrl+S` enregistrer, `Ctrl+Maj+S` enregistrer sous, `Ctrl+F` rechercher, `Ctrl+H` remplacer, `Ctrl+D` ajouter l'occurrence sélectionnée et `Échap` quitter la recherche ou annuler les curseurs multiples.
 
 ## Organisation des fichiers
 
@@ -15,15 +17,19 @@ EditeurCpp/
     ├── MainWindow.h
     ├── MainWindow.cpp
     ├── CodeEditor.h
-    └── CodeEditor.cpp
+    ├── CodeEditor.cpp
+    ├── CppHighlighter.h
+    ├── CppHighlighter.cpp
+    ├── SearchReplaceBar.h
+    └── SearchReplaceBar.cpp
 ```
 
 - `CMakeLists.txt` décrit la construction du programme et indique à CMake d'utiliser Qt 6 Widgets. `CMAKE_AUTOMOC` permet à Qt de traiter les classes qui utilisent `Q_OBJECT`.
 - `src/main.cpp` démarre Qt, crée la fenêtre principale, l'affiche et lance la boucle d'événements. La boucle permet à l'application de réagir aux clics et aux frappes clavier.
-- `src/MainWindow.h` annonce la classe `MainWindow` et les objets qu'elle possède. Le pointeur `m_editor` est l'éditeur intégré; `m_statusLabel` est le texte de statut.
-- `src/MainWindow.cpp` construit l'interface. `setCentralWidget` place l'éditeur au centre. La connexion (`connect`) met à jour la ligne et la colonne quand la position du curseur change.
-- `src/CodeEditor.h` annonce notre composant d'édition spécialisé, dérivé de `QPlainTextEdit`.
-- `src/CodeEditor.cpp` règle sa police à chasse fixe, affiche un texte indicatif et désactive le retour automatique à la ligne.
+- `src/MainWindow.h` et `src/MainWindow.cpp` assemblent l'interface UIT-Pad, les menus, les actions de fichiers, les thèmes et la barre d'état.
+- `src/CodeEditor.h` et `src/CodeEditor.cpp` définissent l'éditeur de code : numéros de ligne, recherche/remplacement, sélection multiple et édition simultanée.
+- `src/CppHighlighter.h` et `src/CppHighlighter.cpp` colorent les mots-clés, types Qt, nombres, chaînes, préprocesseurs et commentaires.
+- `src/SearchReplaceBar.h` et `src/SearchReplaceBar.cpp` fournissent les champs de recherche/remplacement et émettent les signaux utilisés par `MainWindow`.
 
 ### Pourquoi un `.h` et un `.cpp` ?
 
@@ -45,11 +51,11 @@ Puis lancer l'exécutable :
 
 Si votre projet scolaire utilise Qt 5, il faudra remplacer `Qt6` par `Qt5` dans `CMakeLists.txt` et adapter la configuration selon votre installation. Cette version est configurée pour Qt 6.
 
-## Ce que je peux expliquer au professeur
+## Présentation au professeur
 
-> « J'ai commencé par séparer l'application en deux responsabilités. `MainWindow` assemble l'interface et affiche l'état du curseur; `CodeEditor` configure la zone de saisie. `main.cpp` démarre l'application et CMake configure sa compilation. Le premier objectif est volontairement réduit : vérifier que la fenêtre et l'éditeur fonctionnent avant d'ajouter les opérations sur les fichiers et les fonctions avancées. »
+> « `MainWindow` gère les menus, les fichiers et l'interface. `SearchReplaceBar` émet les demandes de recherche et de remplacement; `CodeEditor` les exécute et gère aussi les curseurs multiples. `CppHighlighter` applique la coloration syntaxique au document de l'éditeur. »
 
-Démonstration : lancer l'application, cliquer à différents endroits dans la zone de texte et montrer que l'indication de ligne/colonne se met à jour.
+Démonstration : ouvrir ou créer un fichier, rechercher/remplacer du texte, essayer `Ctrl+D` puis saisir du texte, annuler avec `Ctrl+Z`, et changer de thème depuis **Affichage**.
 
 ## Travail à deux avec GitHub
 
@@ -75,12 +81,6 @@ Remplacez le chemin de `git add` par les fichiers réellement modifiés. Ensuite
 
 > Note : si le dépôt existe déjà et contient des fichiers, copiez uniquement les fichiers du projet qui ne sont pas présents; ne remplacez pas les fichiers de votre camarade sans comparaison préalable.
 
-## Étapes suivantes proposées
+## Vérifications conseillées
 
-1. Vérifier et faire compiler ce prototype sur les deux ordinateurs.
-2. Ajouter les actions « Nouveau », « Ouvrir » et « Enregistrer » dans `MainWindow`.
-3. Ajouter les protections contre la perte de modifications non enregistrées.
-4. Développer `SearchReplaceBar` et la connecter à `CodeEditor`.
-5. Ajouter `CppHighlighter`, puis les fonctions avancées de recherche/sélection.
-
-Chaque étape devrait avoir un objectif testable, un commit explicite et une courte description dans la pull request.
+Tester les commandes Nouveau/Ouvrir/Enregistrer, la confirmation en cas de modifications non enregistrées, la recherche avec et sans respect de la casse, les remplacements, les sélections multiples et les deux thèmes.
