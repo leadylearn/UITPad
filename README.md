@@ -21,7 +21,9 @@ EditeurCpp/
     ├── CppHighlighter.h
     ├── CppHighlighter.cpp
     ├── SearchReplaceBar.h
-    └── SearchReplaceBar.cpp
+    ├── SearchReplaceBar.cpp
+    ├── Icons.h
+    └── Icons.cpp
 ```
 
 - `CMakeLists.txt` décrit la construction du programme et indique à CMake d'utiliser Qt 6 Widgets. `CMAKE_AUTOMOC` permet à Qt de traiter les classes qui utilisent `Q_OBJECT`.
@@ -29,6 +31,7 @@ EditeurCpp/
 - `src/MainWindow.h` et `src/MainWindow.cpp` assemblent l'interface UIT-Pad, les menus, les actions de fichiers, les thèmes et la barre d'état.
 - `src/CodeEditor.h` et `src/CodeEditor.cpp` définissent l'éditeur de code : numéros de ligne, recherche/remplacement, sélection multiple et édition simultanée.
 - `src/CppHighlighter.h` et `src/CppHighlighter.cpp` colorent les mots-clés, types Qt, nombres, chaînes, préprocesseurs et commentaires.
+- `src/Icons.h` et `src/Icons.cpp` dessinent les icônes de l'interface avec `QPainter`, sans fichier image.
 - `src/SearchReplaceBar.h` et `src/SearchReplaceBar.cpp` fournissent les champs de recherche/remplacement et émettent les signaux utilisés par `MainWindow`.
 
 ### Pourquoi un `.h` et un `.cpp` ?

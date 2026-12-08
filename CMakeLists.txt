@@ -19,6 +19,8 @@ add_executable(EditeurCpp
     src/CppHighlighter.cpp
     src/SearchReplaceBar.cpp
     src/SearchReplaceBar.h
+    src/Icons.h
+    src/Icons.cpp
 )
 
 target_link_libraries(EditeurCpp PRIVATE Qt6::Widgets)

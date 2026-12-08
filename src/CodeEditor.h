@@ -26,6 +26,8 @@ struct EditorTheme
     QColor gutterText;
     QColor gutterCurrentText;
     QColor caret;
+    QColor bracketMatch;
+    QColor wordHighlight;
 };
 
 class CodeEditor : public QPlainTextEdit
@@ -68,6 +70,7 @@ private:
     void updateLineNumberAreaWidth();
     void refreshExtraSelections();
     void removeDuplicateCursors();
+    int matchingBracket(int position) const;
 
     QList<QTextCursor> m_additionalSelections;
     CppHighlighter *m_highlighter;

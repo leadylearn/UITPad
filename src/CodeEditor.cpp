@@ -8,6 +8,7 @@
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QRegularExpression>
 #include <QResizeEvent>
 #include <QStringList>
 #include <QTextBlock>
@@ -108,6 +109,8 @@ CodeEditor::CodeEditor(QWidget *parent)
     defaults.gutterText = QColor("#4B5263");
     defaults.gutterCurrentText = QColor("#C8CDD8");
     defaults.caret = QColor("#F5A524");
+    defaults.bracketMatch = QColor("#3A4252");
+    defaults.wordHighlight = QColor("#2A3140");
     setTheme(defaults);
 
     updateLineNumberAreaWidth();
@@ -480,6 +483,44 @@ void CodeEditor::refreshExtraSelections()
         selections.append(line);
     }
 
+    const QTextCursor main = textCursor();
+    const QString selected = main.selectedText();
+    static const QRegularExpression wordPattern(QStringLiteral("^\\w{2,}$"));
+    if (m_additionalSelections.isEmpty() && wordPattern.match(selected).hasMatch()) {
+        const QTextDocument::FindFlags flags = QTextDocument::FindCaseSensitively | QTextDocument::FindWholeWords;
+        QTextCursor found = document()->find(selected, QTextCursor(document()), flags);
+        int guard = 0;
+        while (!found.isNull() && guard++ < 500) {
+            if (found.selectionStart() != main.selectionStart()) {
+                QTextEdit::ExtraSelection occurrence;
+                occurrence.cursor = found;
+                occurrence.format.setBackground(m_theme.wordHighlight);
+                selections.append(occurrence);
+            }
+            found = document()->find(selected, found, flags);
+        }
+    }
+
+    if (!main.hasSelection()) {
+        int position = main.position();
+        int match = matchingBracket(position);
+        if (match < 0 && position > 0) {
+            --position;
+            match = matchingBracket(position);
+        }
+        if (match >= 0) {
+            for (const int at : {position, match}) {
+                QTextEdit::ExtraSelection bracket;
+                bracket.cursor = QTextCursor(document());
+                bracket.cursor.setPosition(at);
+                bracket.cursor.setPosition(at + 1, QTextCursor::KeepAnchor);
+                bracket.format.setBackground(m_theme.bracketMatch);
+                bracket.format.setFontWeight(QFont::Bold);
+                selections.append(bracket);
+            }
+        }
+    }
+
     QColor highlight = m_theme.selection;
     highlight.setAlpha(170);
     for (const QTextCursor &cursor : std::as_const(m_additionalSelections)) {
@@ -491,6 +532,42 @@ void CodeEditor::refreshExtraSelections()
 
     setExtraSelections(selections);
     viewport()->update();
+}
+
+int CodeEditor::matchingBracket(int position) const
+{
+    const QChar ch = document()->characterAt(position);
+    static const QString opening = QStringLiteral("([{");
+    static const QString closing = QStringLiteral(")]}");
+
+    int direction = 0;
+    QChar open;
+    QChar close;
+    if (opening.contains(ch)) {
+        direction = 1;
+        open = ch;
+        close = closing.at(opening.indexOf(ch));
+    } else if (closing.contains(ch)) {
+        direction = -1;
+        close = ch;
+        open = opening.at(closing.indexOf(ch));
+    } else {
+        return -1;
+    }
+
+    const int limit = qMin(document()->characterCount(), 20000);
+    int depth = 0;
+    int steps = 0;
+    for (int i = position; i >= 0 && i < document()->characterCount() && steps < limit; i += direction, ++steps) {
+        const QChar current = document()->characterAt(i);
+        if (current == open)
+            depth += direction;
+        else if (current == close)
+            depth -= direction;
+        if (depth == 0)
+            return i;
+    }
+    return -1;
 }
 
 void CodeEditor::removeDuplicateCursors()

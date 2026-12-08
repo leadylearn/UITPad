@@ -36,9 +36,7 @@ SearchReplaceBar::SearchReplaceBar(QWidget *parent)
     setAttribute(Qt::WA_StyledBackground, true);
 
     m_searchEdit->setPlaceholderText(QStringLiteral("Rechercher"));
-    m_searchEdit->setClearButtonEnabled(true);
     m_replaceEdit->setPlaceholderText(QStringLiteral("Remplacer par"));
-    m_replaceEdit->setClearButtonEnabled(true);
     m_caseButton->setCheckable(true);
     m_matchLabel->setObjectName(QStringLiteral("matchLabel"));
     m_matchLabel->setMinimumWidth(90);
