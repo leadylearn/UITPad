@@ -105,7 +105,6 @@ QMenu::item { padding: 6px 28px 6px 14px; border-radius: 5px; }
 QMenu::item:selected { background: %hover%; }
 QMenu::separator { height: 1px; background: %border%; margin: 5px 8px; }
 #topBar { background: %chrome%; border-bottom: 1px solid %border%; }
-#brandLogo { background: %accent%; color: %accentText%; border-radius: 7px; font-weight: 700; }
 #brandName { color: %text%; font-size: 15px; font-weight: 600; }
 #brandSubtitle { color: %muted%; font-size: 12px; }
 #topButton { color: %text%; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 5px 11px; }
@@ -243,16 +242,10 @@ void MainWindow::buildInterface()
     topLayout->setContentsMargins(16, 0, 14, 0);
     topLayout->setSpacing(6);
 
-    auto *logo = new QLabel(QStringLiteral("</>"), topBar);
-    logo->setObjectName(QStringLiteral("brandLogo"));
-    logo->setAlignment(Qt::AlignCenter);
-    logo->setFixedSize(30, 30);
     auto *name = new QLabel(QStringLiteral("UIT-Pad"), topBar);
     name->setObjectName(QStringLiteral("brandName"));
     auto *subtitle = new QLabel(QStringLiteral("Éditeur C++"), topBar);
     subtitle->setObjectName(QStringLiteral("brandSubtitle"));
-    topLayout->addWidget(logo);
-    topLayout->addSpacing(4);
     topLayout->addWidget(name);
     topLayout->addSpacing(2);
     topLayout->addWidget(subtitle);
