@@ -14,6 +14,7 @@ class CppHighlighter : public QSyntaxHighlighter
 
 public:
     explicit CppHighlighter(QTextDocument *parent = nullptr);
+    void setDarkTheme(bool dark);
 
 protected:
     void highlightBlock(const QString &text) override;

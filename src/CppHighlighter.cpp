@@ -4,6 +4,7 @@
 #include <QFont>
 #include <QStringList>
 #include <QTextDocument>
+#include <utility>
 
 namespace {
 
@@ -37,24 +38,34 @@ CppHighlighter::CppHighlighter(QTextDocument *parent)
     };
 
     Rule keywordRule;
-    keywordRule.pattern = QRegularExpression(QStringLiteral("\\b(?:%1)\\b").arg(keywords.join('|')));
-    keywordRule.format = makeFormat(QColor("#3B82F6"), true);
+    keywordRule.pattern = QRegularExpression(
+        QStringLiteral("\\b(?:%1)\\b").arg(keywords.join(QLatin1Char('|'))));
+    keywordRule.format = makeFormat(QColor("#8AB4F8"), true);
     m_rules.append(keywordRule);
 
     Rule qtTypeRule;
     qtTypeRule.pattern = QRegularExpression(QStringLiteral("\\bQ[A-Z][A-Za-z0-9]*\\b"));
-    qtTypeRule.format = makeFormat(QColor("#A855F7"));
+    qtTypeRule.format = makeFormat(QColor("#D2A8FF"));
     m_rules.append(qtTypeRule);
 
     Rule numberRule;
     numberRule.pattern = QRegularExpression(
         QStringLiteral("\\b(?:0[xX][0-9A-Fa-f]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)[uUlLfF]*\\b"));
-    numberRule.format = makeFormat(QColor("#D97706"));
+    numberRule.format = makeFormat(QColor("#FFB86C"));
     m_rules.append(numberRule);
 
-    m_stringFormat = makeFormat(QColor("#16A34A"));
-    m_preprocessorFormat = makeFormat(QColor("#DB2777"));
-    m_commentFormat = makeFormat(QColor("#6B7280"), false, true);
+    setDarkTheme(true);
+}
+
+void CppHighlighter::setDarkTheme(bool dark)
+{
+    m_rules[0].format = makeFormat(dark ? QColor("#8AB4F8") : QColor("#174EA6"), true);
+    m_rules[1].format = makeFormat(dark ? QColor("#D2A8FF") : QColor("#6F42C1"));
+    m_rules[2].format = makeFormat(dark ? QColor("#FFB86C") : QColor("#A24F00"));
+    m_stringFormat = makeFormat(dark ? QColor("#8EE6A5") : QColor("#187A36"));
+    m_preprocessorFormat = makeFormat(dark ? QColor("#FF79C6") : QColor("#A3155A"));
+    m_commentFormat = makeFormat(dark ? QColor("#8792A5") : QColor("#586069"), false, true);
+    rehighlight();
 }
 
 void CppHighlighter::highlightBlock(const QString &text)
